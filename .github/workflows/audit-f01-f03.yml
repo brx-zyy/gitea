@@ -1,4 +1,4 @@
-name: F-01 F-03 Gitea validation
+name: F-01 F-03 baseline regression tests (not exploit validation)
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  focused-tests:
+  baseline-regression-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -28,31 +28,47 @@ jobs:
         run: make backend
         env:
           TAGS: bindata
-      - name: Run focused feed and artifact package tests
+      - name: Run existing feed and web-actions regression tests
         run: |
           mkdir -p audit-results
           set -o pipefail
-          make test-backend GO_TEST_PACKAGES="gitea.dev/routers/web/feed gitea.dev/routers/web/repo/actions gitea.dev/routers/api/actions" 2>&1 | tee audit-results/focused-tests.log
+          make test-backend GO_TEST_PACKAGES="gitea.dev/routers/web/feed gitea.dev/routers/web/repo/actions" 2>&1 | tee audit-results/baseline-tests.log
         env:
           TAGS: bindata
           GOTEST_FLAGS: -count=1 -timeout=20m
-      - name: Record exact source-path observations
+      - name: Record coverage limitations and source observations
         if: always()
         run: |
           {
-            echo "=== F-01 legacy ZIP builder ==="
-            sed -n '1220,1278p' routers/web/repo/actions/view.go
+            echo "F-01 / F-03 AUDIT STATUS"
+            echo "This workflow runs existing regression tests only. It is NOT an end-to-end exploit PoC."
             echo
-            echo "=== F-01 v4 artifact creation ==="
-            grep -n -A35 -B8 'func.*createArtifact\|CreateArtifact' routers/api/actions/artifactsv4.go || true
+            echo "API test coverage:"
+            if find routers/api/actions -maxdepth 1 -name '*_test.go' -print -quit | grep -q .; then
+              echo "API action test files exist; they are not executed by this baseline workflow."
+            else
+              echo "No test files exist in routers/api/actions; the prior workflow's API package invocation returned [no test files]."
+            fi
             echo
-            echo "=== F-03 feed conversion ==="
-            sed -n '1,240p' routers/web/feed/convert.go
-          } > audit-results/source-observations.txt
-      - name: Upload test evidence
+            echo "F-01: v4 artifact creation and validation references"
+            grep -n -A45 -B8 'func (r .*createArtifact\|CreateArtifact(ctx' routers/api/actions/artifactsv4.go || true
+            grep -n -A35 -B8 'func parseArtifactItemPath\|validateArtifactName' routers/api/actions/artifacts_utils.go || true
+            echo
+            echo "F-01: download branch selection and legacy ZIP entry creation"
+            grep -n -A70 -B12 'A v4 Artifact may only contain\|zipWriter.Create' routers/web/repo/actions/view.go || true
+            echo
+            echo "F-03: feed conversion fields"
+            grep -n -A24 -B18 'content = markup.Sanitize\|Description: desc\|Content: string(content)' routers/web/feed/convert.go || true
+            echo
+            echo "Interpretation:"
+            echo "- Passing package tests establishes only that existing tests pass."
+            echo "- F-01 requires a request-level reproduction proving attacker control of a ZIP entry in the actual download branch."
+            echo "- F-03 requires a client/rendering-level reproduction proving the Description value executes as markup/script."
+          } > audit-results/coverage-and-source-observations.txt
+      - name: Upload baseline evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gitea-f01-f03-validation
+          name: gitea-f01-f03-baseline-evidence
           path: audit-results/
           if-no-files-found: warn
