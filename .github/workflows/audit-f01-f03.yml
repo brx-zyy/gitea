@@ -1,0 +1,58 @@
+name: F-01 F-03 Gitea validation
+
+on:
+  push:
+    branches:
+      - audit/f01-f03-validation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitea-audit-f01-f03-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout isolated audit branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set up Go
+        uses: ./.github/actions/go-setup
+      - name: Install backend dependencies
+        run: make deps-backend
+      - name: Build Gitea
+        run: make backend
+        env:
+          TAGS: bindata
+      - name: Run focused feed and artifact package tests
+        run: |
+          mkdir -p audit-results
+          set -o pipefail
+          make test-backend GO_TEST_PACKAGES="gitea.dev/routers/web/feed gitea.dev/routers/web/repo/actions gitea.dev/routers/api/actions" 2>&1 | tee audit-results/focused-tests.log
+        env:
+          TAGS: bindata
+          GOTEST_FLAGS: -count=1 -timeout=20m
+      - name: Record exact source-path observations
+        if: always()
+        run: |
+          {
+            echo "=== F-01 legacy ZIP builder ==="
+            sed -n '1220,1278p' routers/web/repo/actions/view.go
+            echo
+            echo "=== F-01 v4 artifact creation ==="
+            grep -n -A35 -B8 'func.*createArtifact\|CreateArtifact' routers/api/actions/artifactsv4.go || true
+            echo
+            echo "=== F-03 feed conversion ==="
+            sed -n '1,240p' routers/web/feed/convert.go
+          } > audit-results/source-observations.txt
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gitea-f01-f03-validation
+          path: audit-results/
+          if-no-files-found: warn
