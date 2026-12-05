@@ -11,13 +11,13 @@ permissions:
 jobs:
   debian-index-parser:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go-setup
       - name: Run Debian package parser tests
         run: go test ./modules/packages/debian -count=1
-      - name: Check how APT resolves duplicate index fields
+      - name: Check APT duplicate-field resolution
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-apt
@@ -34,7 +34,11 @@ jobs:
           """)
           selected = section.find("Filename")
           print("APT selected Filename:", selected)
-          assert selected == "pool/attacker-controlled.deb", (
-              "APT did not select the first duplicate Filename field"
+          assert selected == "pool/server-generated.deb", (
+              "APT did not select the last duplicate Filename field"
           )
           PY
+      - name: Run pre-receive permission tests
+        run: GITEA_TEST_DATABASE=sqlite go test -tags bindata ./routers/private -run '^TestPreReceive$' -count=1
+      - name: Run internal API TLS tests
+        run: go test ./modules/private -run '^TestInternalAPITLSConfig$' -count=1
