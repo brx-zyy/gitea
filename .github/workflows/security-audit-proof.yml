@@ -51,6 +51,7 @@ jobs:
         run: |
           git fetch origin main
           git show origin/main:modules/private/internal.go > modules/private/internal.go
+          git show origin/main:modules/private/internal_test.go > modules/private/internal_test.go
           sudo apt-get update
           sudo apt-get install -y tcpdump
           sudo tcpdump -i any -nn -s0 -A 'tcp port 38473' > /tmp/gitea-internal-http-capture.txt 2>&1 &
