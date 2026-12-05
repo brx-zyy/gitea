@@ -214,9 +214,15 @@ func TestPackageContainer(t *testing.T) {
 	t.Run("CrossOwnerUploadUUID", func(t *testing.T) {
 		defer tests.PrintCurrentTest(t)()
 
+		type tokenResponse struct {
+			Token string `json:"token"`
+		}
+
 		// Create a victim upload under user2 and retain its upload UUID.
+		victimTokenResp := MakeRequest(t, NewRequest(t, "GET", setting.AppURL+"v2/token").AddBasicAuth(user.Name), http.StatusOK)
+		victimToken := "Bearer " + DecodeJSON(t, victimTokenResp, &tokenResponse{}).Token
 		victimURL := fmt.Sprintf("%sv2/%s/%s", setting.AppURL, user.Name, "uuid-scope-victim")
-		req := NewRequest(t, "POST", victimURL+"/blobs/uploads").AddTokenAuth(userToken)
+		req := NewRequest(t, "POST", victimURL+"/blobs/uploads").AddTokenAuth(victimToken)
 		resp := MakeRequest(t, req, http.StatusAccepted)
 		uuid := resp.Header().Get("Docker-Upload-Uuid")
 		require.NotEmpty(t, uuid)
@@ -224,8 +230,8 @@ func TestPackageContainer(t *testing.T) {
 		// A different owner with package-write permission attempts to cancel it
 		// through their own namespace path. This should be rejected if upload
 		// IDs are owner-scoped.
-		attackerSession := loginUser(t, privateUser.Name)
-		attackerToken := getTokenForLoggedInUser(t, attackerSession, auth_model.AccessTokenScopeWritePackage)
+		attackerTokenResp := MakeRequest(t, NewRequest(t, "GET", setting.AppURL+"v2/token").AddBasicAuth(privateUser.Name), http.StatusOK)
+		attackerToken := "Bearer " + DecodeJSON(t, attackerTokenResp, &tokenResponse{}).Token
 		attackerURL := fmt.Sprintf("%sv2/%s/%s/blobs/uploads/%s", setting.AppURL, privateUser.Name, "uuid-scope-attacker", uuid)
 		req = NewRequest(t, "DELETE", attackerURL).AddTokenAuth(attackerToken)
 		MakeRequest(t, req, http.StatusNoContent)
