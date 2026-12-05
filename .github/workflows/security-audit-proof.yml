@@ -57,13 +57,7 @@ jobs:
           echo $! > /tmp/gitea-internal-http-tcpdump.pid
           sleep 2
           set +e
-          go test -v ./modules/private -run '^TestInternalBearerTokenCapturedOverRemotePlainHTTP        run: |
-          make test-integration#TestPackageContainer/CrossOwnerUploadUUID
-        env:
-          GITEA_TEST_DATABASE: sqlite
-          TAGS: bindata
-          GOTEST_FLAGS: -v -timeout=20m
- -count=1
+          go test -v ./modules/private -run '^TestInternalBearerTokenCapturedOverRemotePlainHTTP$' -count=1
           test_status=$?
           sudo kill "$(cat /tmp/gitea-internal-http-tcpdump.pid)" 2>/dev/null
           set -e
