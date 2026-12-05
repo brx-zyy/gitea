@@ -44,13 +44,13 @@ jobs:
           PY
       - name: Run pre-receive and internal-auth tests
         run: |
-          GITEA_TEST_DATABASE=sqlite go test -tags bindata ./routers/private -run '^(TestPreReceive|TestAuthInternalAcceptsValidTokenFromNonLoopbackClient)$' -count=1
+          GITEA_TEST_DATABASE=sqlite go test -v -tags bindata ./routers/private -run '^(TestPreReceive|TestAuthInternalAcceptsValidTokenFromNonLoopbackClient)$' -count=1
       - name: Run internal API transport tests
-        run: go test ./modules/private -run '^TestInternal' -count=1
+        run: go test -v ./modules/private -run '^TestInternal' -count=1
       - name: Run cross-owner container upload UUID proof
         run: |
           make test-integration#TestPackageContainer/CrossOwnerUploadUUID
         env:
           GITEA_TEST_DATABASE: sqlite
           TAGS: bindata
-          GOTEST_FLAGS: -timeout=20m
+          GOTEST_FLAGS: -v -timeout=20m
