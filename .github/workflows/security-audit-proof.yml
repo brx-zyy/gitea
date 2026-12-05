@@ -43,7 +43,16 @@ jobs:
           )
           PY
       - name: Run pre-receive permission tests
-        run: GITEA_TEST_DATABASE=sqlite go test -tags bindata ./routers/private -run '^TestPreReceive$' -count=1
+        run: GITEA_TEST_DATABASE=sqlite go test -tags bindata ./routers/private -run '^(TestPreReceive|TestAuthInternalAcceptsValidTokenFromNonLoopbackClient)
+      - name: Run internal API TLS tests
+        run: go test ./modules/private -run '^TestInternal' -count=1
+      - name: Run container package integration tests
+        run: make test-integration#TestPackageContainer
+        env:
+          GITEA_TEST_DATABASE: sqlite
+          TAGS: bindata
+          GOTEST_FLAGS: -timeout=20m
+ -count=1
       - name: Run internal API TLS tests
         run: go test ./modules/private -run '^TestInternal' -count=1
       - name: Run container package integration tests
