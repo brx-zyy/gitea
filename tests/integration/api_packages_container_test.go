@@ -230,10 +230,8 @@ func TestPackageContainer(t *testing.T) {
 		// A different owner with package-write permission attempts to cancel it
 		// through their own namespace path. This should be rejected if upload
 		// IDs are owner-scoped.
-		attackerTokenResp := MakeRequest(t, NewRequest(t, "GET", setting.AppURL+"v2/token").AddBasicAuth(privateUser.Name), http.StatusOK)
-		attackerToken := "Bearer " + DecodeJSON(t, attackerTokenResp, &tokenResponse{}).Token
 		attackerURL := fmt.Sprintf("%sv2/%s/%s/blobs/uploads/%s", setting.AppURL, privateUser.Name, "uuid-scope-attacker", uuid)
-		req = NewRequest(t, "DELETE", attackerURL).AddTokenAuth(attackerToken)
+		req = NewRequest(t, "DELETE", attackerURL).AddBasicAuth(privateUser.Name)
 		MakeRequest(t, req, http.StatusNoContent)
 
 		_, err := packages_model.GetBlobUploadByID(t.Context(), uuid)
