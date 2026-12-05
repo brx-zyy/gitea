@@ -45,7 +45,7 @@ jobs:
       - name: Run pre-receive permission tests
         run: GITEA_TEST_DATABASE=sqlite go test -tags bindata ./routers/private -run '^TestPreReceive$' -count=1
       - name: Run internal API TLS tests
-        run: go test ./modules/private -run '^TestInternalAPITLSConfig$' -count=1
+        run: go test ./modules/private -run '^TestInternal' -count=1
       - name: Run container package integration tests
         run: make test-integration#TestPackageContainer
         env:
