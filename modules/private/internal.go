@@ -54,7 +54,7 @@ func dialContextInternalAPI(ctx context.Context, network, address string) (conn 
 	return conn, nil
 }
 
-// unspecified IPs dial the local host too, other targets are network hops that must be verified to protect INTERNAL_TOKEN
+// internalAPIConnectionIsLocal reports whether the internal API request is sent over a local transport.
 func internalAPIConnectionIsLocal(protocol setting.Scheme, localURL string) bool {
 	if protocol == setting.HTTPUnix {
 		return true
@@ -69,6 +69,15 @@ func internalAPIConnectionIsLocal(protocol setting.Scheme, localURL string) bool
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && (ip.IsLoopback() || ip.IsUnspecified())
+}
+
+// internalAPIConnectionIsSecure ensures INTERNAL_TOKEN is only sent over a local transport or verified HTTPS.
+func internalAPIConnectionIsSecure(protocol setting.Scheme, localURL string) bool {
+	if internalAPIConnectionIsLocal(protocol, localURL) {
+		return true
+	}
+	u, err := url.Parse(localURL)
+	return err == nil && u.Scheme == "https"
 }
 
 func internalAPITLSConfig(protocol setting.Scheme, localURL, domain string) *tls.Config {
@@ -94,6 +103,9 @@ Ensure you are running in the correct environment or set the correct configurati
 
 	if !strings.HasPrefix(url, setting.LocalURL) {
 		log.Fatal("Invalid internal request URL: %q", url)
+	}
+	if !internalAPIConnectionIsSecure(setting.Protocol, setting.LocalURL) {
+		log.Fatal("Refusing to send INTERNAL_TOKEN over an unencrypted remote LOCAL_ROOT_URL: %q", setting.LocalURL)
 	}
 
 	return httplib.NewClientRequest(method, url).
