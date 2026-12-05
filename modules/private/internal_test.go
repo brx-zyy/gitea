@@ -4,6 +4,11 @@
 package private
 
 import (
+	"context"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"gitea.dev/modules/setting"
@@ -39,4 +44,55 @@ func TestInternalAPITLSConfig(t *testing.T) {
 			assert.Equal(t, util.Iif(c.local, "gitea.example.com", ""), config.ServerName)
 		})
 	}
+}
+
+func TestInternalRequestSendsTokenOverRemoteHTTP(t *testing.T) {
+	var host string
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, addr := range addrs {
+		ip, _, err := net.ParseCIDR(addr.String())
+		if err == nil && ip.To4() != nil && !ip.IsLoopback() && !ip.IsUnspecified() {
+			host = ip.String()
+			break
+		}
+	}
+	if host == "" {
+		t.Skip("runner has no non-loopback IPv4 interface")
+	}
+
+	listener, err := net.Listen("tcp4", "0.0.0.0:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+
+	var receivedHeader string
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		receivedHeader = r.Header.Get("X-Gitea-Internal-Auth")
+		w.WriteHeader(http.StatusOK)
+	}))
+	server.Listener = listener
+	server.Start()
+	defer server.Close()
+
+	oldProtocol, oldLocalURL, oldToken, oldProxy := setting.Protocol, setting.LocalURL, setting.InternalToken, setting.LocalUseProxyProtocol
+	setting.Protocol = setting.HTTP
+	setting.LocalURL = "http://" + net.JoinHostPort(host, strconv.Itoa(port)) + "/"
+	setting.InternalToken = "audit-test-token"
+	setting.LocalUseProxyProtocol = false
+	defer func() {
+		setting.Protocol, setting.LocalURL, setting.InternalToken, setting.LocalUseProxyProtocol = oldProtocol, oldLocalURL, oldToken, oldProxy
+	}()
+
+	resp, err := NewInternalRequest(context.Background(), setting.LocalURL+"dummy", http.MethodGet).Response()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	assert.Equal(t, "Bearer audit-test-token", receivedHeader,
+		"remote LOCAL_ROOT_URL over HTTP receives the bearer token without transport encryption")
 }
