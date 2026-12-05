@@ -9,9 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  debian-index-parser:
+  security-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/go-setup
@@ -42,3 +42,13 @@ jobs:
         run: GITEA_TEST_DATABASE=sqlite go test -tags bindata ./routers/private -run '^TestPreReceive$' -count=1
       - name: Run internal API TLS tests
         run: go test ./modules/private -run '^TestInternalAPITLSConfig$' -count=1
+      - name: Build integration test prerequisites
+        run: make deps-backend backend
+        env:
+          TAGS: bindata
+      - name: Run container package integration tests
+        run: make test-integration#TestPackageContainer
+        env:
+          GITEA_TEST_DATABASE: sqlite
+          TAGS: bindata
+          GOTEST_FLAGS: -timeout=20m
