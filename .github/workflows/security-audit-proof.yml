@@ -1,0 +1,40 @@
+name: security-audit-proof
+
+on:
+  push:
+    branches:
+      - audit/proof-2026-12-05
+
+permissions:
+  contents: read
+
+jobs:
+  debian-index-parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/go-setup
+      - name: Run Debian package parser tests
+        run: go test ./modules/packages/debian -count=1
+      - name: Check how APT resolves duplicate index fields
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-apt
+          /usr/bin/python3 - <<'PY'
+          import apt_pkg
+          apt_pkg.init_config()
+          apt_pkg.init_system()
+          section = apt_pkg.TagSection(
+              "Package: audit-probe\\n"
+              "Version: 1.0\\n"
+              "Architecture: amd64\\n"
+              "Filename: pool/attacker-controlled.deb\\n"
+              "Filename: pool/server-generated.deb\\n"
+          )
+          selected = section.find("Filename")
+          print("APT selected Filename:", selected)
+          assert selected == "pool/attacker-controlled.deb", (
+              "APT did not select the first duplicate Filename field"
+          )
+          PY
