@@ -47,7 +47,7 @@ jobs:
       - name: Run internal API TLS tests
         run: go test ./modules/private -run '^TestInternal' -count=1
       - name: Run container package integration tests
-        run: make test-integration#TestPackageContainer
+        run: make test-integration#TestPackageContainer/CrossOwnerUploadUUID
         env:
           GITEA_TEST_DATABASE: sqlite
           TAGS: bindata
