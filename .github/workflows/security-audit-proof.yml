@@ -25,13 +25,13 @@ jobs:
           import apt_pkg
           apt_pkg.init_config()
           apt_pkg.init_system()
-          section = apt_pkg.TagSection(
-              "Package: audit-probe\\n"
-              "Version: 1.0\\n"
-              "Architecture: amd64\\n"
-              "Filename: pool/attacker-controlled.deb\\n"
-              "Filename: pool/server-generated.deb\\n"
-          )
+          section = apt_pkg.TagSection("""Package: audit-probe
+          Version: 1.0
+          Architecture: amd64
+          Filename: pool/attacker-controlled.deb
+          Filename: pool/server-generated.deb
+
+          """)
           selected = section.find("Filename")
           print("APT selected Filename:", selected)
           assert selected == "pool/attacker-controlled.deb", (
