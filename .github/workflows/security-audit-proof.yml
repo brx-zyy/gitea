@@ -46,7 +46,7 @@ jobs:
         run: |
           GITEA_TEST_DATABASE=sqlite go test -v -tags bindata ./routers/private -run '^(TestPreReceive|TestAuthInternalAcceptsValidTokenFromNonLoopbackClient)$' -count=1
       - name: Run internal API TLS policy tests
-        run: go test -v ./modules/private -run '^(TestInternalAPITLSConfig|TestInternalAPIConnectionRequiresTLSForRemoteHosts)
+        run: go test -v ./modules/private -run '^(TestInternalAPITLSConfig|TestInternalAPIConnectionRequiresTLSForRemoteHosts)$' -count=1
       - name: Capture internal bearer token on remote plaintext HTTP (vulnerable main baseline)
         run: |
           git fetch origin main
@@ -66,35 +66,8 @@ jobs:
           grep -F 'X-Gitea-Internal-Auth: Bearer audit-network-capture-token' /tmp/gitea-internal-http-capture.txt
           grep -F 'GET /internal-proof HTTP/1.1' /tmp/gitea-internal-http-capture.txt
       - name: Run cross-owner container upload UUID proof
-        run: |
-          make test-integration#TestPackageContainer/CrossOwnerUploadUUID
+        run: make test-integration#TestPackageContainer/CrossOwnerUploadUUID
         env:
           GITEA_TEST_DATABASE: sqlite
           TAGS: bindata
-          GOTEST_FLAGS: -v -timeout=20m
- -count=1
-      - name: Capture internal bearer token on remote plaintext HTTP (vulnerable main baseline)
-        run: |
-          git fetch origin main
-          git show origin/main:modules/private/internal.go > modules/private/internal.go
-          sudo apt-get update
-          sudo apt-get install -y tcpdump
-          sudo tcpdump -i any -nn -s0 -A 'tcp port 38473' > /tmp/gitea-internal-http-capture.txt 2>&1 &
-          echo $! > /tmp/gitea-internal-http-tcpdump.pid
-          sleep 2
-          set +e
-          go test -v ./modules/private -run '^TestInternalBearerTokenCapturedOverRemotePlainHTTP$' -count=1
-          test_status=$?
-          sudo kill "$(cat /tmp/gitea-internal-http-tcpdump.pid)" 2>/dev/null
-          set -e
-          cat /tmp/gitea-internal-http-capture.txt
-          test "$test_status" -eq 0
-          grep -F 'X-Gitea-Internal-Auth: Bearer audit-network-capture-token' /tmp/gitea-internal-http-capture.txt
-          grep -F 'GET /internal-proof HTTP/1.1' /tmp/gitea-internal-http-capture.txt
-      - name: Run cross-owner container upload UUID proof
-        run: |
-          make test-integration#TestPackageContainer/CrossOwnerUploadUUID
-        env:
-          GITEA_TEST_DATABASE: sqlite
-          TAGS: bindata
-          GOTEST_FLAGS: -v -timeout=20m
+          GOTEST_FLAGS: -v -timeout=20m -count=1
