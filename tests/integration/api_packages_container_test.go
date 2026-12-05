@@ -57,6 +57,29 @@ func TestPackageContainer(t *testing.T) {
 		return values
 	}
 
+	t.Run("CrossOwnerUploadUUID", func(t *testing.T) {
+		defer tests.PrintCurrentTest(t)()
+
+		// Create a victim upload under user2 and retain its upload UUID.
+		victimURL := fmt.Sprintf("%sv2/%s/%s", setting.AppURL, user.Name, "uuid-scope-victim")
+		req := NewRequest(t, "POST", victimURL+"/blobs/uploads").AddTokenAuth(userToken)
+		resp := MakeRequest(t, req, http.StatusAccepted)
+		uuid := resp.Header().Get("Docker-Upload-Uuid")
+		require.NotEmpty(t, uuid)
+
+		// A different owner with package-write permission attempts to cancel it
+		// through their own namespace path. This should be rejected if upload
+		// IDs are owner-scoped.
+		attackerSession := loginUser(t, privateUser.Name)
+		attackerToken := getTokenForLoggedInUser(t, attackerSession, auth_model.AccessTokenScopeWritePackage)
+		attackerURL := fmt.Sprintf("%sv2/%s/%s/blobs/uploads/%s", setting.AppURL, privateUser.Name, "uuid-scope-attacker", uuid)
+		req = NewRequest(t, "DELETE", attackerURL).AddTokenAuth(attackerToken)
+		MakeRequest(t, req, http.StatusNoContent)
+
+		_, err := packages_model.GetBlobUploadByID(t.Context(), uuid)
+		assert.ErrorIs(t, err, packages_model.ErrPackageBlobUploadNotExist)
+	})
+
 	images := []string{"test", "sub/name"}
 	tags := []string{"latest", "main"}
 	multiTag := "multi"
